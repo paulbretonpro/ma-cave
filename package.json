@@ -5,24 +5,29 @@
   "scripts": {
     "build": "nuxt build",
     "dev": "nuxt dev --host",
-    "preview": "nuxt preview",
+    "preview": "wrangler dev",
     "typecheck": "nuxt typecheck",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "drizzle-kit migrate"
+    "db:migrate": "wrangler d1 migrations apply DB --local",
+    "deploy": "nuxt build && wrangler deploy",
+    "db:migrate:remote": "wrangler d1 migrations apply DB --remote"
   },
   "dependencies": {
-    "@nuxtjs/supabase": "^2.0.10",
+    "bcryptjs": "^3.0.3",
     "drizzle-orm": "^0.45.3",
-    "postgres": "^3.4.9",
+    "nuxt-auth-utils": "^0.6.5",
     "vue-router": "^5.3.1"
   },
   "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261217.1",
+    "@iconify-json/lucide": "^1.2.169",
     "@nuxt/ui": "^4.11.3",
     "@types/node": "^26.6.4",
-    "dotenv": "^18.0.5",
     "drizzle-kit": "^0.31.11",
-    "nuxt": "^4.1.0",
+    "nuxt": "^4.7.1",
+    "postgres": "^4.3.0",
     "typescript": "^5.8.3",
-    "vue-tsc": "^3.3.12"
+    "vue-tsc": "^3.3.12",
+    "wrangler": "^4.177.0"
   }
 }

@@ -38,5 +38,11 @@ export function useBottlePhoto() {
     }
   }
 
-  return { photoPreview, fileInput, selectPhoto, onPhotoSelected }
+  async function uploadPhoto() {
+    const photo = await fetch(photoPreview.value).then((response) => response.blob())
+    const { url } = await $fetch('/api/photos', { method: 'POST', body: photo })
+    return url
+  }
+
+  return { photoPreview, fileInput, selectPhoto, onPhotoSelected, uploadPhoto }
 }

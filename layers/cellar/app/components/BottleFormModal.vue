@@ -26,7 +26,8 @@ const newBottle = reactive({
   tastedAt: '',
   note: '',
 })
-const { photoPreview, fileInput, selectPhoto, onPhotoSelected } = useBottlePhoto()
+const { photoPreview, fileInput, selectPhoto, onPhotoSelected, uploadPhoto } = useBottlePhoto()
+const isSaving = ref(false)
 
 watch(() => props.open, (isOpen) => {
   if (isOpen) resetForm()
@@ -53,7 +54,21 @@ function closeForm() {
   resetForm()
 }
 
-function saveBottle() {
+async function saveBottle() {
+  let photoUrl = ''
+  if (photoPreview.value) {
+    isSaving.value = true
+    try {
+      photoUrl = await uploadPhoto()
+    } catch (error) {
+      console.error('La photo n’a pas pu être enregistrée.', error)
+      window.alert('La photo n’a pas pu être enregistrée. Réessayez.')
+      return
+    } finally {
+      isSaving.value = false
+    }
+  }
+
   const bottle: Bottle = {
     ...newBottle,
     id: crypto.randomUUID(),
@@ -66,7 +81,7 @@ function saveBottle() {
     tastedAt: addDestination.value === 'wishlist' ? newBottle.tastedAt || 'Lieu à préciser' : undefined,
     consumedAt: addDestination.value === 'drunk' ? new Date().toISOString() : undefined,
     note: newBottle.note || 'Aucun commentaire pour le moment.',
-    image: photoPreview.value || 'https://images.unsplash.com/photo-1510812431401-41d2bd2722f3?auto=format&fit=crop&w=900&q=85',
+    image: photoUrl || 'https://images.unsplash.com/photo-1510812431401-41d2bd2722f3?auto=format&fit=crop&w=900&q=85',
   }
   emit('save', bottle, addDestination.value)
   closeForm()
@@ -140,7 +155,7 @@ function saveBottle() {
         </div>
         <div class="modal-actions">
           <UButton type="button" color="neutral" variant="ghost" @click="closeForm">Annuler</UButton>
-          <UButton type="submit" color="neutral" icon="i-lucide-check">Enregistrer</UButton>
+          <UButton type="submit" color="neutral" icon="i-lucide-check" :loading="isSaving">Enregistrer</UButton>
         </div>
       </form>
     </template>

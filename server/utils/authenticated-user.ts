@@ -1,15 +1,8 @@
-import { serverSupabaseClient } from '#supabase/server'
+import type { H3Event } from 'h3'
 
-export async function getAuthenticatedUserId(event: Parameters<typeof serverSupabaseClient>[0]) {
-  const supabase = await serverSupabaseClient(event)
-  const { data, error } = await supabase.auth.getUser()
-
-  if (error || !data.user) {
-    throw createError({
-      statusCode: 401,
-      statusMessage: 'Une connexion valide est requise.',
-    })
-  }
-
-  return data.user.id
+export async function getAuthenticatedUserId(event: H3Event) {
+  const { user } = await requireUserSession(event, {
+    message: 'Une connexion valide est requise.',
+  })
+  return user.id
 }

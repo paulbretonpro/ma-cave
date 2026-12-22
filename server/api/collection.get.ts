@@ -5,7 +5,7 @@ import { bottles, userBottles } from '../database/schema'
 
 export default defineEventHandler(async (event) => {
   const userId = await getAuthenticatedUserId(event)
-  const rows = await useDatabase()
+  const rows = await useDatabase(event)
     .select({
       id: bottles.id,
       name: bottles.name,

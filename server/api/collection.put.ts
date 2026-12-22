@@ -1,4 +1,5 @@
 import { and, eq, inArray, notExists, sql } from 'drizzle-orm'
+import type { BatchItem } from 'drizzle-orm/batch'
 import type { Bottle } from '#shared/types/bottle'
 import { getAuthenticatedUserId } from '../utils/authenticated-user'
 import { useDatabase } from '../database/client'
@@ -26,6 +27,15 @@ function isBottleArray(value: unknown): value is Bottle[] {
       && (item.consumedAt === undefined || (typeof item.consumedAt === 'string' && !Number.isNaN(Date.parse(item.consumedAt))))
       && (item.recommendedFromId === undefined || typeof item.recommendedFromId === 'string')
   })
+}
+
+// D1 accepte au plus 100 paramètres liés par requête : les listes d’identifiants passent en un seul paramètre JSON.
+const idsIn = (ids: string[]) => sql`(select value from json_each(${JSON.stringify(ids)}))`
+
+function chunk<T>(items: T[], size: number) {
+  return Array.from({ length: Math.ceil(items.length / size) }, (_, index) => (
+    items.slice(index * size, (index + 1) * size)
+  ))
 }
 
 export default defineEventHandler(async (event) => {
@@ -65,101 +75,101 @@ export default defineEventHandler(async (event) => {
     })
   }
 
-  return await useDatabase().transaction(async (transaction) => {
-    const ownedRows = await transaction
-      .select({ bottleId: userBottles.bottleId })
-      .from(userBottles)
-      .where(eq(userBottles.userId, userId))
-    const ownedIds = new Set(ownedRows.map(({ bottleId }) => bottleId))
+  const database = useDatabase(event)
+  const ownedRows = await database
+    .select({ bottleId: userBottles.bottleId })
+    .from(userBottles)
+    .where(eq(userBottles.userId, userId))
+  const ownedIds = new Set(ownedRows.map(({ bottleId }) => bottleId))
 
-    if (desiredIds.length) {
-      const existingRows = await transaction
-        .select({ id: bottles.id })
-        .from(bottles)
-        .where(inArray(bottles.id, desiredIds))
-      if (existingRows.some(({ id }) => !ownedIds.has(id))) {
-        throw createError({
-          statusCode: 403,
-          statusMessage: 'Une bouteille envoyée appartient déjà à une autre cave.',
-        })
-      }
-    }
+  const existingRows = await database
+    .select({ id: bottles.id })
+    .from(bottles)
+    .where(inArray(bottles.id, idsIn(desiredIds)))
+  if (existingRows.some(({ id }) => !ownedIds.has(id))) {
+    throw createError({
+      statusCode: 403,
+      statusMessage: 'Une bouteille envoyée appartient déjà à une autre cave.',
+    })
+  }
 
-    const bottleValues = desiredBottles.map((bottle) => ({
-      id: bottle.id,
-      name: bottle.name,
-      appellation: bottle.appellation,
-      region: bottle.region,
-      year: bottle.year,
-      color: bottle.color,
-      pairing: bottle.pairing,
-      boughtAt: bottle.boughtAt,
-      tastedAt: bottle.tastedAt ?? null,
-      note: bottle.note,
-      image: bottle.image,
-    }))
+  const bottleValues = desiredBottles.map((bottle) => ({
+    id: bottle.id,
+    name: bottle.name,
+    appellation: bottle.appellation,
+    region: bottle.region,
+    year: bottle.year,
+    color: bottle.color,
+    pairing: bottle.pairing,
+    boughtAt: bottle.boughtAt,
+    tastedAt: bottle.tastedAt ?? null,
+    note: bottle.note,
+    image: bottle.image,
+  }))
 
-    if (bottleValues.length) {
-      await transaction
-        .insert(bottles)
-        .values(bottleValues)
-        .onConflictDoUpdate({
-          target: bottles.id,
-          set: {
-            name: sql`excluded.name`,
-            appellation: sql`excluded.appellation`,
-            region: sql`excluded.region`,
-            year: sql`excluded.year`,
-            color: sql`excluded.color`,
-            pairing: sql`excluded.pairing`,
-            boughtAt: sql`excluded.bought_at`,
-            tastedAt: sql`excluded.tasted_at`,
-            note: sql`excluded.note`,
-            image: sql`excluded.image`,
-          },
-        })
-    }
+  const updatedAt = new Date()
+  const associationValues = [
+    ...cellarBottles.map((bottle) => ({
+      userId,
+      bottleId: bottle.id,
+      shelf: bottle.consumedAt ? 'drunk' : 'cellar',
+      consumedAt: bottle.consumedAt ? new Date(bottle.consumedAt) : null,
+      recommendedFromBottleId: bottle.recommendedFromId ?? null,
+      updatedAt,
+    })),
+    ...wishlist.map((bottle) => ({
+      userId,
+      bottleId: bottle.id,
+      shelf: 'wishlist',
+      consumedAt: null,
+      recommendedFromBottleId: bottle.recommendedFromId ?? null,
+      updatedAt,
+    })),
+  ]
 
-    const obsoleteIds = ownedRows
-      .map(({ bottleId }) => bottleId)
-      .filter((bottleId) => !desiredIdSet.has(bottleId))
+  const obsoleteIds = ownedRows
+    .map(({ bottleId }) => bottleId)
+    .filter((bottleId) => !desiredIdSet.has(bottleId))
 
-    await transaction.delete(userBottles).where(eq(userBottles.userId, userId))
+  // `batch` exécute toutes les requêtes dans une seule transaction D1.
+  const upserts: BatchItem<'sqlite'>[] = chunk(bottleValues, 9).map((values) => (
+    database
+      .insert(bottles)
+      .values(values)
+      .onConflictDoUpdate({
+        target: bottles.id,
+        set: {
+          name: sql`excluded.name`,
+          appellation: sql`excluded.appellation`,
+          region: sql`excluded.region`,
+          year: sql`excluded.year`,
+          color: sql`excluded.color`,
+          pairing: sql`excluded.pairing`,
+          boughtAt: sql`excluded.bought_at`,
+          tastedAt: sql`excluded.tasted_at`,
+          note: sql`excluded.note`,
+          image: sql`excluded.image`,
+        },
+      })
+  ))
+  const associations: BatchItem<'sqlite'>[] = chunk(associationValues, 16).map((values) => (
+    database.insert(userBottles).values(values)
+  ))
 
-    const associationValues = [
-      ...cellarBottles.map((bottle) => ({
-        userId,
-        bottleId: bottle.id,
-        shelf: bottle.consumedAt ? 'drunk' : 'cellar',
-        consumedAt: bottle.consumedAt ? new Date(bottle.consumedAt) : null,
-        recommendedFromBottleId: bottle.recommendedFromId ?? null,
-        updatedAt: new Date(),
-      })),
-      ...wishlist.map((bottle) => ({
-        userId,
-        bottleId: bottle.id,
-        shelf: 'wishlist',
-        consumedAt: null,
-        recommendedFromBottleId: bottle.recommendedFromId ?? null,
-        updatedAt: new Date(),
-      })),
-    ]
-    if (associationValues.length) await transaction.insert(userBottles).values(associationValues)
+  await database.batch([
+    database.delete(userBottles).where(eq(userBottles.userId, userId)),
+    ...upserts,
+    ...associations,
+    database.delete(bottles).where(and(
+      inArray(bottles.id, idsIn(obsoleteIds)),
+      notExists(
+        database
+          .select({ bottleId: userBottles.bottleId })
+          .from(userBottles)
+          .where(eq(userBottles.bottleId, bottles.id)),
+      ),
+    )),
+  ])
 
-    if (obsoleteIds.length) {
-      await transaction
-        .delete(bottles)
-        .where(and(
-          inArray(bottles.id, obsoleteIds),
-          notExists(
-            transaction
-              .select({ bottleId: userBottles.bottleId })
-              .from(userBottles)
-              .where(eq(userBottles.bottleId, bottles.id)),
-          ),
-        ))
-    }
-
-    return { bottles: cellarBottles, wishlistBottles: wishlist }
-  })
+  return { bottles: cellarBottles, wishlistBottles: wishlist }
 })
