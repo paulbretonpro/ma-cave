@@ -5,9 +5,9 @@
   "compatibility_flags": ["nodejs_compat"],
   "observability": { "enabled": true },
   "d1_databases": [
-    { "binding": "DB", "database_name": "ma-cave", "migrations_dir": "drizzle" }
+    { "binding": "DB", "database_name": "ma-cave", "database_id": "c6747590-2588-4aad-9ab8-8e825d0bab40", "migrations_dir": "drizzle" }
   ],
-  "kv_namespaces": [{ "binding": "PHOTOS" }],
+  "kv_namespaces": [{ "binding": "PHOTOS", "id": "9247a6a00f354d96891ba31982fa7e45" }],
   "ratelimits": [
     {
       "name": "AUTH_RATE_LIMITER",
