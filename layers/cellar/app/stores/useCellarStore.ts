@@ -19,13 +19,13 @@ export function useCellarStore() {
   const isCollectionLoaded = useState('cellar:is-loaded', () => false)
   const collectionError = useState('cellar:error', () => '')
   const syncWatcherInstalled = useState('cellar:sync-watcher-installed', () => false)
-  const user = useSupabaseUser()
+  const { user } = useUserSession()
   let saveQueue = Promise.resolve()
 
   if (import.meta.client && !syncWatcherInstalled.value) {
     syncWatcherInstalled.value = true
     watch([bottles, wishlistBottles], ([cellarBottles, wishlist]) => {
-      if (!isCollectionLoaded.value || !user.value?.sub) return
+      if (!isCollectionLoaded.value || !user.value) return
 
       saveQueue = saveQueue
         .then(() => writeCollection(cellarBottles, wishlist))
@@ -33,7 +33,7 @@ export function useCellarStore() {
           collectionError.value = ''
         })
         .catch((error: unknown) => {
-          console.error('Impossible d’enregistrer la cave Supabase.', error)
+          console.error('Impossible d’enregistrer la cave.', error)
           collectionError.value = error instanceof Error
             ? `La sauvegarde a échoué : ${error.message}`
             : 'La sauvegarde de la cave a échoué. Vérifiez votre connexion.'
@@ -42,7 +42,7 @@ export function useCellarStore() {
   }
 
   async function loadCollection() {
-    if (!user.value?.sub) {
+    if (!user.value) {
       collectionError.value = 'Votre session n’est pas disponible. Reconnectez-vous pour charger votre cave.'
       return
     }
@@ -72,10 +72,10 @@ export function useCellarStore() {
 
       isCollectionLoaded.value = true
     } catch (error) {
-      console.error('Impossible de charger ou de migrer la cave Supabase.', error)
+      console.error('Impossible de charger ou de migrer la cave.', error)
       collectionError.value = error instanceof Error
         ? `Impossible de charger la cave : ${error.message}`
-        : 'Impossible de charger la cave. Vérifiez la configuration Supabase et réessayez.'
+        : 'Impossible de charger la cave. Vérifiez votre connexion et réessayez.'
     }
   }
 

@@ -1,17 +1,24 @@
 export default defineNuxtConfig({
   extends: ['./layers/cellar', './layers/auth'],
-  modules: ['@nuxt/ui', '@nuxtjs/supabase'],
+  modules: ['@nuxt/ui', 'nuxt-auth-utils'],
   css: ['~/assets/css/main.css'],
   devtools: { enabled: true },
-  compatibilityDate: '2025-04-01',
+  compatibilityDate: '2026-12-01',
   runtimeConfig: {
-    databaseUrl: '',
-  },
-  supabase: {
-    redirectOptions: {
-      login: '/login',
-      callback: '/confirm',
+    public: {
+      allowRegistration: false,
     },
+  },
+  nitro: {
+    preset: 'cloudflare_module',
+    cloudflare: {
+      deployConfig: true,
+      nodeCompat: true,
+    },
+  },
+  // Embarque les icônes dans le Worker au lieu de les charger depuis l’API Iconify.
+  icon: {
+    serverBundle: 'local',
   },
   colorMode: {
     preference: 'light',

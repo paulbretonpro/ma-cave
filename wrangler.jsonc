@@ -1,0 +1,22 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "ma-cave",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": { "enabled": true },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "ma-cave", "migrations_dir": "drizzle" }
+  ],
+  "kv_namespaces": [{ "binding": "PHOTOS" }],
+  "ratelimits": [
+    {
+      "name": "AUTH_RATE_LIMITER",
+      "namespace_id": "4101",
+      "simple": { "limit": 10, "period": 60 }
+    }
+  ],
+  "vars": {
+    // Passez à "true" le temps de créer un compte, puis redéployez avec "false".
+    "NUXT_PUBLIC_ALLOW_REGISTRATION": "false"
+  }
+}

@@ -1,21 +1,20 @@
 <script setup lang="ts">
 import { useAuthForm } from '../composables/useAuthForm'
 
-const user = useSupabaseUser()
+const { loggedIn } = useUserSession()
 const {
   email,
   password,
   passwordConfirmation,
+  allowRegistration,
   isRegistering,
   isSubmitting,
   errorMessage,
-  infoMessage,
-  supabaseConfigured,
   submit,
   toggleRegistration,
 } = useAuthForm()
 
-watch(user, (value) => {
+watch(loggedIn, (value) => {
   if (value) navigateTo('/')
 }, { immediate: true })
 </script>
@@ -30,25 +29,11 @@ watch(user, (value) => {
         </div>
 
         <UAlert
-          v-if="!supabaseConfigured"
-          color="warning"
-          variant="subtle"
-          title="Configuration Supabase requise"
-          description="Renseignez les variables d’environnement puis redémarrez l’application."
-        />
-        <UAlert
           v-if="errorMessage"
           color="error"
           variant="subtle"
           title="Connexion impossible"
           :description="errorMessage"
-        />
-        <UAlert
-          v-if="infoMessage"
-          color="success"
-          variant="subtle"
-          title="Vérifiez votre e-mail"
-          :description="infoMessage"
         />
 
         <UFormField label="Adresse e-mail" required>
@@ -75,15 +60,15 @@ watch(user, (value) => {
           />
         </UFormField>
 
-        <UButton type="submit" color="neutral" block :loading="isSubmitting" :disabled="!supabaseConfigured">
+        <UButton type="submit" color="neutral" block :loading="isSubmitting">
           {{ isRegistering ? 'Créer mon compte' : 'Se connecter' }}
         </UButton>
         <UButton
+          v-if="allowRegistration"
           type="button"
           color="neutral"
           variant="link"
           block
-          :disabled="!supabaseConfigured"
           @click="toggleRegistration"
         >
           {{ isRegistering ? 'J’ai déjà un compte' : 'Créer un compte' }}

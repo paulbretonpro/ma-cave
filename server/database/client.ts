@@ -1,22 +1,7 @@
-import { drizzle, type PostgresJsDatabase } from 'drizzle-orm/postgres-js'
-import postgres from 'postgres'
+import type { H3Event } from 'h3'
+import { drizzle } from 'drizzle-orm/d1'
 import * as schema from './schema'
 
-let sqlClient: ReturnType<typeof postgres> | undefined
-let database: PostgresJsDatabase<typeof schema> | undefined
-
-export function useDatabase() {
-  if (database) return database
-
-  const { databaseUrl } = useRuntimeConfig()
-  if (!databaseUrl) {
-    throw createError({
-      statusCode: 500,
-      statusMessage: 'La variable serveur NUXT_DATABASE_URL n’est pas configurée.',
-    })
-  }
-
-  sqlClient = postgres(databaseUrl, { max: 5, prepare: false })
-  database = drizzle(sqlClient, { schema })
-  return database
+export function useDatabase(event: H3Event) {
+  return drizzle(event.context.cloudflare.env.DB, { schema })
 }

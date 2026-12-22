@@ -1,8 +1,15 @@
-import { check, pgTable, primaryKey, text, timestamp, uuid } from 'drizzle-orm/pg-core'
+import { check, integer, primaryKey, sqliteTable, text } from 'drizzle-orm/sqlite-core'
 import { sql } from 'drizzle-orm'
 
-export const bottles = pgTable('bottles', {
-  id: uuid('id').primaryKey().defaultRandom(),
+export const users = sqliteTable('users', {
+  id: text('id').primaryKey(),
+  email: text('email').notNull().unique(),
+  passwordHash: text('password_hash').notNull(),
+  createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+})
+
+export const bottles = sqliteTable('bottles', {
+  id: text('id').primaryKey(),
   name: text('name').notNull(),
   appellation: text('appellation').notNull(),
   region: text('region').notNull(),
@@ -15,13 +22,13 @@ export const bottles = pgTable('bottles', {
   image: text('image').notNull(),
 })
 
-export const userBottles = pgTable('user_bottles', {
-  userId: uuid('user_id').notNull(),
-  bottleId: uuid('bottle_id').notNull().references(() => bottles.id, { onDelete: 'cascade' }),
+export const userBottles = sqliteTable('user_bottles', {
+  userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  bottleId: text('bottle_id').notNull().references(() => bottles.id, { onDelete: 'cascade' }),
   shelf: text('shelf').notNull(),
-  consumedAt: timestamp('consumed_at', { withTimezone: true }),
-  recommendedFromBottleId: uuid('recommended_from_bottle_id').references(() => bottles.id, { onDelete: 'set null' }),
-  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  consumedAt: integer('consumed_at', { mode: 'timestamp_ms' }),
+  recommendedFromBottleId: text('recommended_from_bottle_id').references(() => bottles.id, { onDelete: 'set null' }),
+  updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull(),
 }, (table) => [
   primaryKey({ columns: [table.userId, table.bottleId] }),
   check('user_bottles_shelf_check', sql`${table.shelf} in ('cellar', 'drunk', 'wishlist')`),

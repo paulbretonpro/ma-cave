@@ -6,7 +6,7 @@ import { useBottleToasts } from '../composables/useBottleToasts'
 import { useCellarStore } from '../stores/useCellarStore'
 
 const store = useCellarStore()
-const user = useSupabaseUser()
+const { user } = useUserSession()
 const showImages = ref(false)
 const isAddingBottle = ref(false)
 
